@@ -3,3 +3,4 @@ yt-dlp
 openai-whisper
 requests
 python-dotenv
+streamlit

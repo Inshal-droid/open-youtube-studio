@@ -1,0 +1,37 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Documentary Timeline Card</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; width: 1920px; height: 1080px; background: #0b0e14; overflow: hidden; font-family: system-ui, -apple-system, sans-serif; }
+    .stage { width: 1920px; height: 1080px; display: flex; align-items: center; justify-content: center; background: radial-gradient(circle at 20% 30%, #1e293b 0%, #0b0e14 70%); }
+    .card {
+      border-left: 8px solid #ef4444;
+      padding: 56px 72px;
+      background: rgba(255, 255, 255, 0.04);
+      max-width: 1280px;
+      animation: cardReveal 6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .year { font-size: 28px; font-weight: 700; color: #ef4444; letter-spacing: 5px; text-transform: uppercase; margin-bottom: 18px; }
+    .headline { font-size: 68px; font-weight: 800; color: #f8fafc; line-height: 1.15; margin: 0 0 24px 0; }
+    .sub { font-size: 34px; color: #94a3b8; line-height: 1.45; margin: 0; }
+    @keyframes cardReveal {
+      0% { opacity: 0; transform: translateY(40px); }
+      18% { opacity: 1; transform: translateY(0); }
+      82% { opacity: 1; transform: translateY(0); }
+      100% { opacity: 0; transform: translateY(-25px); }
+    }
+  </style>
+</head>
+<body>
+  <div class="stage" data-composition-id="doc-card" data-duration="6" data-width="1920" data-height="1080" data-fps="30">
+    <div class="card">
+      <div class="year">LONDON • SEPTEMBER 1928</div>
+      <h1 class="headline">The Forgotten Petri Dish</h1>
+      <p class="sub">How a contaminated Staphylococci culture accidentally launched the antibiotic era.</p>
+    </div>
+  </div>
+</body>
+</html>

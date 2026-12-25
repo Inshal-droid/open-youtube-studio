@@ -1,0 +1,11 @@
+﻿.env
+*.mp4
+*.wav
+*.mp3
+*.json
+!n8n-workflows/*.json
+!gateway/*.json
+node_modules/
+__pycache__/
+venv/
+output/

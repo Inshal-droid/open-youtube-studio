@@ -1,56 +1,70 @@
-﻿import os, subprocess, streamlit as st
+import os, wave, urllib.parse, subprocess, requests
+import gradio as gr
 from google import genai
+from google.genai import types
 
-st.set_page_config(page_title="AI YouTube Studio", page_icon="🎬", layout="centered")
-st.title("🎬 AI YouTube Studio")
-
-mode = st.radio("What do you want to make?", ["New Documentary / Short", "Cut Long Video into 3 Shorts"], horizontal=True)
-user_input = st.text_input("Enter your topic (or paste a YouTube URL):")
-
-if st.button("🚀 Create Everything", type="primary", use_container_width=True) and user_input:
+def run_studio(mode, user_input):
+    if not user_input.strip():
+        return "Please enter a topic or YouTube link.", None, None, None
     os.makedirs("output", exist_ok=True)
-    client = genai.Client(api_key=os.environ["GEMINI_API_KEY"].strip())
+    api_key = os.environ["GEMINI_API_KEY"].strip()
+    client = genai.Client(api_key=api_key)
 
     if mode == "New Documentary / Short":
-        with st.status("Working on your video...", expanded=True) as status:
-            st.write("1/4 Writing viral title, description & narration script...")
-            res = client.models.generate_content(
-                model="gemini-3.8-flash",
-                contents=f"Write a punchy 45-second documentary narration script on '{user_input}'. Output ONLY the spoken narration text."
+        script = client.models.generate_content(
+            model="gemini-3.8-flash",
+            contents=f"Write a punchy 45-second documentary narration script on '{user_input}'. Output ONLY the spoken narration text."
+        ).text.strip()
+
+        meta = client.models.generate_content(
+            model="gemini-3.8-flash",
+            contents=f"Generate 3 viral YouTube titles and a 2-sentence SEO description for: {user_input}"
+        ).text.strip()
+
+        tts_client = genai.Client(api_key=api_key, http_options={"api_version": "v1beta"})
+        resp = tts_client.models.generate_content(
+            model="gemini-3.8-flash-tts",
+            contents=script,
+            config=types.GenerateContentConfig(
+                response_modalities=["AUDIO"],
+                speech_config=types.SpeechConfig(voice_config=types.VoiceConfig(prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name="Charon")))
             )
-            script_text = res.text.strip()
-            open("output/script.txt", "w", encoding="utf-8").write(script_text)
+        )
+        with wave.open("output/voiceover.wav", "wb") as wf:
+            wf.setnchannels(1); wf.setsampwidth(2); wf.setframerate(24000)
+            wf.writeframes(resp.candidates[0].content.parts[0].inline_data.data)
 
-            meta = client.models.generate_content(
-                model="gemini-3.8-flash",
-                contents=f"Generate 3 viral YouTube titles, a 2-sentence SEO description, and an image prompt for: {user_input}"
-            ).text
+        img_prompt = urllib.parse.quote(f"cinematic documentary thumbnail about {user_input}, dramatic lighting, 4k")
+        img_url = "https://" + f"image.pollinations.ai/prompt/{img_prompt}?width=1280&height=720&nologo=true"
+        open("output/thumbnail.png", "wb").write(requests.get(img_url, timeout=60).content)
 
-            st.write("2/4 Generating AI Studio voiceover...")
-            subprocess.run(["python", "adapters/ai_studio_tts.py", "output/script.txt", "output/voiceover.wav"], check=True)
+        subprocess.run([
+            "ffmpeg", "-y", "-loop", "1", "-i", "output/thumbnail.png", "-i", "output/voiceover.wav",
+            "-c:v", "libx264", "-tune", "stillimage", "-c:a", "aac", "-shortest", "-pix_fmt", "yuv420p", "output/final.mp4"
+        ], check=True)
 
-            st.write("3/4 Generating OpenHiggsfield thumbnail...")
-            subprocess.run(["python", "adapters/openhiggsfield_bridge.py", f"cinematic documentary thumbnail about {user_input}, dramatic lighting, 4k", "output/thumbnail.png"], check=True)
-
-            st.write("4/4 Rendering video...")
-            subprocess.run(["ffmpeg", "-y", "-loop", "1", "-i", "output/thumbnail.png", "-i", "output/voiceover.wav", "-c:v", "libx264", "-tune", "stillimage", "-c:a", "aac", "-shortest", "-pix_fmt", "yuv420p", "output/final_video.mp4"], check=True)
-            status.update(label="Done!", state="complete")
-
-        st.subheader("Titles & Description")
-        st.markdown(meta)
-        st.image("output/thumbnail.png", caption="Thumbnail")
-        st.audio("output/voiceover.wav")
-        st.video("output/final_video.mp4")
-        with open("output/final_video.mp4", "rb") as f:
-            st.download_button("⬇️ Download Final Video (MP4)", f, file_name="youtube_video.mp4", use_container_width=True)
+        return f"{meta}\n\n---\n**Script:**\n{script}", "output/thumbnail.png", "output/voiceover.wav", "output/final.mp4"
 
     else:
-        with st.status("Downloading & cutting 3 viral Shorts...", expanded=True) as status:
-            subprocess.run(["python", "adapters/autoclip_to_postiz.py", user_input], check=True)
-            status.update(label="3 Shorts Ready!", state="complete")
-        for i in range(1, 4):
-            path = f"output/shorts/short_{i}.mp4"
-            if os.path.exists(path):
-                st.video(path)
-                with open(path, "rb") as f:
-                    st.download_button(f"⬇️ Download Short #{i}", f, file_name=f"short_{i}.mp4")
+        subprocess.run(["yt-dlp", "-f", "best[ext=mp4]/mp4", "-o", "output/source.mp4", user_input.strip()], check=True)
+        subprocess.run(["ffmpeg", "-y", "-ss", "0", "-i", "output/source.mp4", "-t", "45", "-vf", "crop=ih*9/16:ih,scale=1080:1920", "-c:v", "libx264", "-c:a", "aac", "output/short_1.mp4"], check=True)
+        return "Extracted vertical Short (9:16)!", None, None, "output/short_1.mp4"
+
+demo = gr.Interface(
+    fn=run_studio,
+    inputs=[
+        gr.Radio(["New Documentary / Short", "Cut Long Video into Short"], value="New Documentary / Short", label="Mode"),
+        gr.Textbox(label="What video do you want to make? (Enter topic or YouTube URL)", placeholder="e.g. How insulin was discovered")
+    ],
+    outputs=[
+        gr.Textbox(label="Viral Titles, Description & Script", lines=8),
+        gr.Image(label="Generated Thumbnail"),
+        gr.Audio(label="AI Studio Voiceover"),
+        gr.Video(label="Final Video (Tap Download Icon to Save)")
+    ],
+    title="🎬 Open YouTube Studio",
+    description="Ask one question — generates your titles, script, AI Studio voiceover, thumbnail, and MP4 video on any device."
+)
+
+port = int(os.environ.get("PORT", 10000))
+demo.launch(server_name="0.0.0.0", server_port=port)

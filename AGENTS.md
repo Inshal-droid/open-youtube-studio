@@ -8,3 +8,4 @@
 6. **Long-to-3-Shorts (`/yt-shorts`):** Run `python adapters/autoclip_to_postiz.py "<VIDEO_URL>"` to download with `yt-dlp`, transcribe with OpenWhisper, extract 3 vertical `9:16` Shorts, and schedule via Postiz.
 7. **Comments & Growth (`/yt-comment`):** Run `python adapters/comment_responder.py` to draft replies and escalate sponsor leads to Chatwoot.
 8. **Project & Content Calendar (`/yt-plan`):** Output calendars in Markdown/CSV ready for AppFlowy and task milestones for OpenProject.
+9. **Final Video Assembly:** Always merge rendered HyperFrames/Cinematic MP4 scenes with Google AI Studio WAV voiceovers using python adapters/assemble_video.py <video.mp4> <audio.wav> <final.mp4>.
